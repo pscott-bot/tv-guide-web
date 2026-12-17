@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TV Guide — Irish and UK channels</title>
+  <meta name="description" content="A TV guide for Irish and UK channels: what's on now and over the next week.">
+  <!-- Personal guide: keep it out of search results. -->
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="clock" id="clock">--:--</div>
+    <div class="age" id="age">Loading listings…</div>
+    <nav class="days" id="days" aria-label="Day"></nav>
+    <div class="actions">
+      <button type="button" class="btn" id="now-btn">Now</button>
+      <button type="button" class="btn" id="saved-btn">Watch later</button>
+      <button type="button" class="btn" id="channels-btn">Channels</button>
+    </div>
+  </header>
+
+  <main class="guide" id="guide" tabindex="-1">
+    <p class="message" id="message">Loading TV listings…</p>
+  </main>
+
+  <footer class="foot">
+    Listings from the open-source <a href="https://github.com/dp247/Freeview-EPG" target="_blank" rel="noopener">Freeview-EPG</a> project, about a week ahead.
+    Channel logos from <a href="https://github.com/tv-logo/tv-logos" target="_blank" rel="noopener">tv-logos</a>.
+  </footer>
+
+  <dialog class="sheet" id="programme-dialog" aria-labelledby="p-title">
+    <form method="dialog" class="close-row"><button class="icon-btn" aria-label="Close">×</button></form>
+    <div class="p-body">
+      <div class="p-text">
+        <div class="p-channel" id="p-channel"></div>
+        <h2 id="p-title"></h2>
+        <div class="p-when" id="p-when"></div>
+        <p class="p-desc" id="p-desc"></p>
+        <div class="p-buttons" id="p-buttons"></div>
+        <p class="p-note" id="p-note"></p>
+      </div>
+      <img class="p-image" id="p-image" alt="" hidden>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="saved-dialog" aria-labelledby="saved-title">
+    <form method="dialog" class="close-row"><button class="icon-btn" aria-label="Close">×</button></form>
+    <h2 id="saved-title">Watch later</h2>
+    <p class="hint" id="saved-hint"></p>
+    <ul class="saved-list" id="saved-list"></ul>
+  </dialog>
+
+  <dialog class="sheet" id="channels-dialog" aria-labelledby="channels-title">
+    <form method="dialog" class="close-row"><button class="icon-btn" aria-label="Close">×</button></form>
+    <h2 id="channels-title">Your channels</h2>
+    <p class="hint"><span id="channels-count"></span> · tick the channels to show <button type="button" class="link-btn" id="reset-btn">Reset to default</button></p>
+    <div class="channel-groups" id="channel-groups"></div>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+</html>
