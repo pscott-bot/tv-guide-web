@@ -222,7 +222,11 @@ function drawFilters() {
     b.type = 'button';
     b.textContent = label;
     b.setAttribute('aria-pressed', String(state.genre === value));
-    b.onclick = () => { state.genre = value; drawFilters(); render(); };
+    b.onclick = () => {
+      state.genre = value;
+      panelOpen = filtering();
+      render();
+    };
     chips.append(b);
   }
   const hint = $('filter-hint');
@@ -239,54 +243,86 @@ function drawFilters() {
   }
   const n = allMatches().length;
   hint.textContent = n ? '' : 'Nothing found on your channels.';
-  btn.hidden = !n;
-  btn.textContent = `List all ${n} from now on`;
+  btn.hidden = !n || panelOpen;
+  btn.textContent = `Show the list (${n})`;
 }
 
-function showResults() {
+// Side panel: every match from now on, grouped by day.
+let panelOpen = false;
+let panelKey = '';
+
+function openPanel() { panelOpen = true; drawPanel(); }
+function closePanel() { panelOpen = false; $('side').hidden = true; drawFilters(); }
+
+function drawPanel() {
+  const side = $('side');
+  if (!panelOpen || !filtering()) { side.hidden = true; return; }
+  side.hidden = false;
   const results = allMatches();
-  const list = $('results-list');
-  list.innerHTML = '';
   const what = [state.genre && GENRES.find(([g]) => g === state.genre)[1], state.query && `“${$('search').value.trim()}”`]
     .filter(Boolean).join(' matching ');
-  $('results-title').textContent = what || 'Matches';
-  $('results-hint').textContent = results.length > 300
-    ? `${results.length} on your channels. Showing the first 300, soonest first.`
-    : `${results.length} on your channels, soonest first.`;
-  for (const [channel, p] of results.slice(0, 300)) {
+  $('side-title').textContent = what;
+  const waiting = state.genre && !state.genres.size;
+  $('side-hint').textContent = waiting ? 'Genres are loading…'
+    : !results.length ? 'Nothing found on your channels.'
+    : `${results.length} on your channels${results.length > 400 ? ', first 400 shown' : ''}`;
+
+  // Redraw the list only when it changes, so its scroll position survives the minute ticks.
+  const key = `${what}|${results.length}|${results[0]?.[1].start}|${state.saved.length}`;
+  if (key === panelKey) return;
+  panelKey = key;
+  const list = $('side-list');
+  list.innerHTML = '';
+  let day = null;
+  let ul = null;
+  for (const [channel, p] of results.slice(0, 400)) {
+    const d = dayStartOf(p.start);
+    if (d !== day) {
+      day = d;
+      const h = document.createElement('h3');
+      h.textContent = dayLabel(d);
+      ul = document.createElement('ul');
+      list.append(h, ul);
+    }
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.type = 'button';
     const when = document.createElement('div');
     when.className = 'when';
-    when.innerHTML = `${dayLabel(p.start)}<b>${p.start <= Date.now() ? 'On now' : hhmm(p.start)}</b>`;
+    when.textContent = p.start <= Date.now() ? 'Now' : hhmm(p.start);
     const info = document.createElement('div');
     info.className = 'what';
-    info.textContent = (isSaved(p) ? '🔔 ' : '') + p.title;
+    const title = document.createElement('b');
+    title.textContent = (isSaved(p) ? '🔔 ' : '') + p.title;
     const sub = document.createElement('span');
-    sub.textContent = [channel.name, `${Math.round((p.stop - p.start) / MINUTE)} min`, GENRE_NAME[genreOf(p)], p.episode]
-      .filter(Boolean).join(' · ');
-    info.append(sub);
+    sub.textContent = [channel.name.replace(/ HD$/, ''), `${Math.round((p.stop - p.start) / MINUTE)} min`,
+      state.genre ? null : GENRE_NAME[genreOf(p)], p.episode].filter(Boolean).join(' · ');
+    info.append(title, sub);
     b.append(when, info);
     b.onclick = () => {
-      $('results-dialog').close();
+      list.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
+      b.setAttribute('aria-current', 'true');
       state.dayStart = dayStartOf(p.start);
       render();
       scrollToTime(p.start);
       openProgramme(channel, p);
     };
     li.append(b);
-    list.append(li);
+    ul.append(li);
   }
-  $('results-dialog').showModal();
 }
 
 let searchTimer = 0;
 $('search').addEventListener('input', () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { state.query = fold($('search').value.trim()); drawFilters(); render(); }, 200);
+  searchTimer = setTimeout(() => {
+    state.query = fold($('search').value.trim());
+    panelOpen = filtering();
+    render();
+  }, 250);
 });
-$('results-btn').onclick = showResults;
+$('results-btn').onclick = () => { openPanel(); drawFilters(); };
+$('side-close').onclick = closePanel;
 
 // ---------- Time helpers ----------
 
@@ -363,6 +399,7 @@ function render() {
   $('saved-btn').textContent = state.saved.length ? `Watch later (${state.saved.length})` : 'Watch later';
   renderDays();
   drawFilters();
+  drawPanel();
 
   const from = state.dayStart;
   const to = addDays(from, 1);

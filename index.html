@@ -28,9 +28,19 @@
     <span class="hint" id="filter-hint"></span>
   </div>
 
-  <main class="guide" id="guide" tabindex="-1">
-    <p class="message" id="message">Loading TV listings…</p>
-  </main>
+  <div class="workspace">
+    <main class="guide" id="guide" tabindex="-1">
+      <p class="message" id="message">Loading TV listings…</p>
+    </main>
+    <aside class="side" id="side" aria-labelledby="side-title" hidden>
+      <div class="side-head">
+        <h2 id="side-title">Matches</h2>
+        <button type="button" class="icon-btn" id="side-close" aria-label="Close list">×</button>
+      </div>
+      <p class="hint" id="side-hint"></p>
+      <div class="side-list" id="side-list"></div>
+    </aside>
+  </div>
 
   <footer class="foot">
     Listings from the open-source <a href="https://github.com/dp247/Freeview-EPG" target="_blank" rel="noopener">Freeview-EPG</a> project, about a week ahead.
@@ -57,13 +67,6 @@
     <h2 id="saved-title">Watch later</h2>
     <p class="hint" id="saved-hint"></p>
     <ul class="saved-list" id="saved-list"></ul>
-  </dialog>
-
-  <dialog class="sheet" id="results-dialog" aria-labelledby="results-title">
-    <form method="dialog" class="close-row"><button class="icon-btn" aria-label="Close">×</button></form>
-    <h2 id="results-title">Matches</h2>
-    <p class="hint" id="results-hint"></p>
-    <ul class="saved-list" id="results-list"></ul>
   </dialog>
 
   <dialog class="sheet" id="channels-dialog" aria-labelledby="channels-title">

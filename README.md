@@ -3,7 +3,7 @@
 A TV guide for Irish and UK channels in the browser: a grid of your channels over the next week,
 programme details, **Remind me** (a browser notification 5 minutes before, while the page is open),
 and **Add to Google Calendar**. Search by title, or pick **Films**, **News** or **Documentaries** to
-highlight them in the grid and list them for the whole week. Choices are saved in the browser.
+highlight them in the grid and open a side panel listing them for the whole week, by day. Choices are saved in the browser.
 
 Genres come from Sky's public schedule service (the same source the feed is built from), fetched
 for your channels when the page opens. It's unofficial: if it stops answering, the genre buttons

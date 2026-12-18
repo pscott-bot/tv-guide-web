@@ -101,8 +101,55 @@ button { font: inherit; color: inherit; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #07131c; font-weight: 600; }
 .btn:focus-visible, .cell:focus-visible, .days button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Grid on the left; the list of matches opens beside it. */
+.workspace { flex: 1; display: flex; min-height: 0; }
+
+.side {
+  width: 380px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  min-height: 0;
+}
+.side[hidden] { display: none; }
+.side-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 0 20px; }
+.side-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.side .hint { padding: 2px 20px 0; margin: 0 0 8px; }
+.side-list { overflow-y: auto; overflow-x: hidden; padding: 0 12px 20px; }
+.side-list h3 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 12px 8px 6px;
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.side-list ul { list-style: none; margin: 0 0 4px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.side-list button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cell);
+  cursor: pointer;
+}
+.side-list button:hover, .side-list button[aria-current="true"] { background: var(--cell-hover); }
+.side-list .when { width: 52px; flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.side-list .what { flex: 1; min-width: 0; }
+.side-list .what b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-list .what span { display: block; color: var(--muted); font-size: 12px; }
+
 /* The grid scrolls both ways; channel names stick left, times stick to the top. */
-.guide { flex: 1; overflow: auto; position: relative; outline: none; }
+.guide { flex: 1; min-width: 0; overflow: auto; position: relative; outline: none; }
 
 .message { color: var(--muted); text-align: center; margin-top: 18vh; font-size: 18px; }
 
@@ -271,6 +318,10 @@ button { font: inherit; color: inherit; }
 .channel-groups label:hover { background: var(--cell); }
 .channel-groups input { accent-color: var(--accent); width: 16px; height: 16px; }
 .channel-groups .logo { width: 44px; height: 26px; }
+
+@media (max-width: 900px) {
+  .side { position: fixed; right: 0; bottom: 0; top: 0; width: min(380px, 100vw); z-index: 20; box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5); }
+}
 
 @media (max-width: 700px) {
   :root { --channel-col: 120px; }
