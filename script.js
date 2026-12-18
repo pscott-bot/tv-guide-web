@@ -24,6 +24,12 @@ const PLAYERS = [
   [/^S4C/, 'S4C Clic', 'https://www.s4c.cymru/clic/'],
 ];
 
+// The feed has no genres, but it's built from Sky's public schedule service, which does.
+const SKY_CHANNELS = 'https://raw.githubusercontent.com/dp247/Freeview-EPG/master/channels.json';
+const SKY_SCHEDULE = (date, sid) => `https://awk.epgsky.com/hawk/linear/schedule/${date}/${sid}`;
+const GENRES = [['film', 'Films'], ['news', 'News'], ['documentary', 'Documentaries']];
+const GENRE_NAME = { film: 'Film', news: 'News', documentary: 'Documentary' };
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY_START_HOUR = 6; // each day's grid runs 06:00 to 06:00
@@ -44,6 +50,10 @@ const state = {
   lineup: store.get('tvguide.lineup', DEFAULT_LINEUP),
   saved: store.get('tvguide.saved', []),
   dayStart: 0,           // start of the day shown
+  genres: new Map(),     // "channelId@start" -> 'film' | 'news' | 'documentary'
+  genreChannels: new Set(),
+  genre: null,           // genre filter, or null for all
+  query: '',             // search text, folded
 };
 
 // ---------- Listings ----------
@@ -122,6 +132,7 @@ async function load() {
     render();
     scrollToNow(false);
     scheduleAllReminders();
+    loadGenres();
   } catch (e) {
     $('guide').innerHTML = '';
     const p = document.createElement('p');
@@ -135,6 +146,147 @@ async function load() {
     $('guide').append(p);
   }
 }
+
+// ---------- Genres ----------
+
+// Sky's codes: 6 = Movies; 5 = News & Documentaries, sub-genre 8 = news. Sky's "factual
+// entertainment" (3/11) is left out: it's mostly magazine and reality shows.
+function classify(eg, esg) {
+  if (eg === 6) return 'film';
+  if (eg === 5) return esg === 8 ? 'news' : 'documentary';
+  return null;
+}
+
+let skyIds = null;
+let genreLoading = false;
+async function loadGenres() {
+  if (genreLoading) return;
+  const missing = state.lineup.filter((id) => !state.genreChannels.has(id));
+  if (!missing.length) return;
+  genreLoading = true;
+  try {
+    if (!skyIds) {
+      const json = await (await fetch(SKY_CHANNELS)).json();
+      skyIds = new Map(json.channels.filter((c) => c.src === 'sky').map((c) => [c.xmltv_id, c.provider_id]));
+    }
+    const dates = [];
+    const today = new Date();
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + i));
+      dates.push(d.toISOString().slice(0, 10).replace(/-/g, ''));
+    }
+    const jobs = missing.filter((id) => skyIds.has(id)).flatMap((id) => dates.map((date) => [id, date]));
+    let found = 0;
+    const worker = async () => {
+      while (jobs.length) {
+        const [id, date] = jobs.shift();
+        try {
+          const res = await fetch(SKY_SCHEDULE(date, skyIds.get(id)));
+          if (!res.ok) continue;
+          for (const e of (await res.json()).schedule?.[0]?.events ?? []) {
+            const g = classify(e.eg, e.esg);
+            if (g) { state.genres.set(`${id}@${e.st * 1000}`, g); found++; }
+          }
+        } catch { /* skip this day */ }
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    if (found) missing.forEach((id) => state.genreChannels.add(id));
+    else setTimeout(loadGenres, 2 * 60_000); // Sky didn't answer: try again later
+  } catch {
+    setTimeout(loadGenres, 2 * 60_000);
+  } finally {
+    genreLoading = false;
+  }
+  if (!document.querySelector('dialog[open]')) render();
+  if (state.lineup.some((id) => !state.genreChannels.has(id) && skyIds?.has(id))) loadGenres();
+}
+
+const genreOf = (p) => state.genres.get(`${p.channelId}@${p.start}`) ?? null;
+const fold = (s) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+const filtering = () => Boolean(state.genre || state.query);
+const matches = (p) => (!state.genre || genreOf(p) === state.genre) && (!state.query || fold(p.title).includes(state.query));
+
+function allMatches() {
+  const now = Date.now();
+  return lineupChannels()
+    .flatMap((c) => (state.programmes.get(c.id) ?? []).filter((p) => p.stop > now && matches(p)).map((p) => [c, p]))
+    .sort((a, b) => a[1].start - b[1].start);
+}
+
+function drawFilters() {
+  const chips = $('chips');
+  chips.innerHTML = '';
+  for (const [value, label] of [[null, 'All'], ...GENRES]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(state.genre === value));
+    b.onclick = () => { state.genre = value; drawFilters(); render(); };
+    chips.append(b);
+  }
+  const hint = $('filter-hint');
+  const btn = $('results-btn');
+  if (!filtering()) {
+    hint.textContent = '';
+    btn.hidden = true;
+    return;
+  }
+  if (state.genre && !state.genres.size) {
+    hint.textContent = 'Genres are loading…';
+    btn.hidden = true;
+    return;
+  }
+  const n = allMatches().length;
+  hint.textContent = n ? '' : 'Nothing found on your channels.';
+  btn.hidden = !n;
+  btn.textContent = `List all ${n} from now on`;
+}
+
+function showResults() {
+  const results = allMatches();
+  const list = $('results-list');
+  list.innerHTML = '';
+  const what = [state.genre && GENRES.find(([g]) => g === state.genre)[1], state.query && `“${$('search').value.trim()}”`]
+    .filter(Boolean).join(' matching ');
+  $('results-title').textContent = what || 'Matches';
+  $('results-hint').textContent = results.length > 300
+    ? `${results.length} on your channels. Showing the first 300, soonest first.`
+    : `${results.length} on your channels, soonest first.`;
+  for (const [channel, p] of results.slice(0, 300)) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    const when = document.createElement('div');
+    when.className = 'when';
+    when.innerHTML = `${dayLabel(p.start)}<b>${p.start <= Date.now() ? 'On now' : hhmm(p.start)}</b>`;
+    const info = document.createElement('div');
+    info.className = 'what';
+    info.textContent = (isSaved(p) ? '🔔 ' : '') + p.title;
+    const sub = document.createElement('span');
+    sub.textContent = [channel.name, `${Math.round((p.stop - p.start) / MINUTE)} min`, GENRE_NAME[genreOf(p)], p.episode]
+      .filter(Boolean).join(' · ');
+    info.append(sub);
+    b.append(when, info);
+    b.onclick = () => {
+      $('results-dialog').close();
+      state.dayStart = dayStartOf(p.start);
+      render();
+      scrollToTime(p.start);
+      openProgramme(channel, p);
+    };
+    li.append(b);
+    list.append(li);
+  }
+  $('results-dialog').showModal();
+}
+
+let searchTimer = 0;
+$('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.query = fold($('search').value.trim()); drawFilters(); render(); }, 200);
+});
+$('results-btn').onclick = showResults;
 
 // ---------- Time helpers ----------
 
@@ -210,6 +362,7 @@ function render() {
   $('age').textContent = mins < 1 ? 'Listings updated just now' : `Listings updated ${mins} min ago`;
   $('saved-btn').textContent = state.saved.length ? `Watch later (${state.saved.length})` : 'Watch later';
   renderDays();
+  drawFilters();
 
   const from = state.dayStart;
   const to = addDays(from, 1);
@@ -267,6 +420,7 @@ function render() {
       if (p.start <= now && now < p.stop) cell.classList.add('now');
       else if (p.stop <= now) cell.classList.add('past');
       if (right - left < 110) cell.classList.add('narrow');
+      if (filtering()) cell.classList.add(matches(p) ? 'match' : 'dim');
       cell.style.left = `${left + 1}px`;
       cell.style.width = `${Math.max(2, right - left - 3)}px`;
       cell.title = `${p.title} · ${hhmm(p.start)}–${hhmm(p.stop)}`;
@@ -306,6 +460,10 @@ function scrollToNow(smooth) {
 
 function scrollToHour(h) {
   $('guide').scrollTo({ left: (h - DAY_START_HOUR) * 60 * PX_PER_MIN });
+}
+
+function scrollToTime(t) {
+  $('guide').scrollTo({ left: Math.max(0, ((t - state.dayStart) / MINUTE - 45) * PX_PER_MIN) });
 }
 
 // ---------- Programme details ----------
@@ -353,6 +511,7 @@ function openProgramme(channel, p) {
     `${dayLabel(p.start)}, ${hhmm(p.start)}–${hhmm(p.stop)}`,
     `${Math.round((p.stop - p.start) / MINUTE)} min`,
     p.episode,
+    GENRE_NAME[genreOf(p)],
     onNow ? 'On now' : null,
   ].filter(Boolean).join(' · ');
   $('p-desc').textContent = p.desc ?? '';
@@ -497,7 +656,7 @@ function drawChannelPicker() {
 }
 
 $('channels-btn').onclick = () => { drawChannelPicker(); $('channels-dialog').showModal(); };
-$('channels-dialog').addEventListener('close', () => render());
+$('channels-dialog').addEventListener('close', () => { render(); loadGenres(); });
 $('reset-btn').onclick = () => { saveLineup(DEFAULT_LINEUP); drawChannelPicker(); };
 $('now-btn').onclick = () => scrollToNow(true);
 

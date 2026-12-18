@@ -21,13 +21,20 @@
     </div>
   </header>
 
+  <div class="filters">
+    <input type="search" id="search" placeholder="Search programmes" aria-label="Search programmes" autocomplete="off">
+    <div class="chips" id="chips" role="group" aria-label="Genre"></div>
+    <button type="button" class="link-btn" id="results-btn" hidden></button>
+    <span class="hint" id="filter-hint"></span>
+  </div>
+
   <main class="guide" id="guide" tabindex="-1">
     <p class="message" id="message">Loading TV listings…</p>
   </main>
 
   <footer class="foot">
     Listings from the open-source <a href="https://github.com/dp247/Freeview-EPG" target="_blank" rel="noopener">Freeview-EPG</a> project, about a week ahead.
-    Channel logos from <a href="https://github.com/tv-logo/tv-logos" target="_blank" rel="noopener">tv-logos</a>.
+    Genres from Sky's public schedule service. Channel logos from <a href="https://github.com/tv-logo/tv-logos" target="_blank" rel="noopener">tv-logos</a>.
   </footer>
 
   <dialog class="sheet" id="programme-dialog" aria-labelledby="p-title">
@@ -50,6 +57,13 @@
     <h2 id="saved-title">Watch later</h2>
     <p class="hint" id="saved-hint"></p>
     <ul class="saved-list" id="saved-list"></ul>
+  </dialog>
+
+  <dialog class="sheet" id="results-dialog" aria-labelledby="results-title">
+    <form method="dialog" class="close-row"><button class="icon-btn" aria-label="Close">×</button></form>
+    <h2 id="results-title">Matches</h2>
+    <p class="hint" id="results-hint"></p>
+    <ul class="saved-list" id="results-list"></ul>
   </dialog>
 
   <dialog class="sheet" id="channels-dialog" aria-labelledby="channels-title">

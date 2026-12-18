@@ -39,6 +39,37 @@ button { font: inherit; color: inherit; }
   flex-wrap: wrap;
 }
 
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.filters input[type="search"] {
+  width: 280px;
+  max-width: 100%;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #3a4658;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.filters input[type="search"]:focus { outline: none; border-color: var(--accent); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button {
+  border: 1px solid #3a4658;
+  background: transparent;
+  padding: 5px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chips button:hover { border-color: var(--accent); }
+.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #07131c; font-weight: 600; }
+.filters .hint { margin: 0; }
+
 .clock { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .age { color: var(--muted); font-size: 13px; }
 
@@ -154,6 +185,8 @@ button { font: inherit; color: inherit; }
 .cell:hover { background: var(--cell-hover); }
 .cell.now { background: var(--cell-now); }
 .cell.past { opacity: 0.55; }
+.cell.dim { opacity: 0.18; }
+.cell.match { box-shadow: inset 0 0 0 2px var(--accent); }
 .cell .t { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cell .s { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .cell.narrow .s { display: none; }
