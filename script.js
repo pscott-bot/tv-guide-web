@@ -265,25 +265,54 @@ function drawPanel() {
   const waiting = state.genre && !state.genres.size;
   $('side-hint').textContent = waiting ? 'Genres are loading…'
     : !results.length ? 'Nothing found on your channels.'
-    : `${results.length} on your channels${results.length > 400 ? ', first 400 shown' : ''}`;
+    : `${results.length} on your channels this week`;
 
-  // Redraw the list only when it changes, so its scroll position survives the minute ticks.
-  const key = `${what}|${results.length}|${results[0]?.[1].start}|${state.saved.length}`;
+  // Day tabs, kept in step with the grid's day. Redraw only on change, so scrolling survives the minute ticks.
+  const byDay = new Map();
+  for (const r of results) {
+    const d = dayStartOf(r[1].start);
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(r);
+  }
+  const key = `${what}|${results.length}|${results[0]?.[1].start}|${state.saved.length}|${state.dayStart}`;
   if (key === panelKey) return;
   panelKey = key;
+
+  const tabs = $('side-tabs');
+  tabs.innerHTML = '';
+  const today = dayStartOf(Date.now());
+  let last = today;
+  for (const list of state.programmes.values()) if (list.length) last = Math.max(last, dayStartOf(list[list.length - 1].start));
+  for (let d = today; d <= last && d < addDays(today, 10); d = addDays(d, 1)) {
+    const n = byDay.get(d)?.length ?? 0;
+    const t = document.createElement('button');
+    t.type = 'button';
+    const label = d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : fmtTab.format(d).replace(',', '');
+    t.innerHTML = `${label}<span class="n">${n}</span>`;
+    t.title = `${dayLabel(d)}: ${n} on your channels`;
+    t.disabled = !n;
+    if (d === state.dayStart) t.setAttribute('aria-current', 'true');
+    t.onclick = () => {
+      state.dayStart = d;
+      render();
+      $('side-list').scrollTop = 0;
+      scrollToTime(byDay.get(d)[0][1].start);
+    };
+    tabs.append(t);
+  }
+
   const list = $('side-list');
   list.innerHTML = '';
-  let day = null;
-  let ul = null;
-  for (const [channel, p] of results.slice(0, 400)) {
-    const d = dayStartOf(p.start);
-    if (d !== day) {
-      day = d;
-      const h = document.createElement('h3');
-      h.textContent = dayLabel(d);
-      ul = document.createElement('ul');
-      list.append(h, ul);
-    }
+  const dayResults = byDay.get(state.dayStart) ?? [];
+  if (!dayResults.length && results.length) {
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = 'Nothing on this day. Pick another day above.';
+    list.append(p);
+  }
+  const ul = document.createElement('ul');
+  list.append(ul);
+  for (const [channel, p] of dayResults) {
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.type = 'button';
@@ -302,8 +331,6 @@ function drawPanel() {
     b.onclick = () => {
       list.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
       b.setAttribute('aria-current', 'true');
-      state.dayStart = dayStartOf(p.start);
-      render();
       scrollToTime(p.start);
       openProgramme(channel, p);
     };
@@ -328,6 +355,7 @@ $('side-close').onclick = closePanel;
 
 const fmtTime = new Intl.DateTimeFormat('en-IE', { hour: '2-digit', minute: '2-digit', hour12: false });
 const fmtDay = new Intl.DateTimeFormat('en-IE', { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtTab = new Intl.DateTimeFormat('en-IE', { weekday: 'short', day: 'numeric' });
 const hhmm = (t) => fmtTime.format(t);
 
 function dayStartOf(t) {
