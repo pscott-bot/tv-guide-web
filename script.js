@@ -51,7 +51,6 @@ const state = {
   saved: store.get('tvguide.saved', []),
   dayStart: 0,           // start of the day shown
   genres: new Map(),     // "channelId@start" -> 'film' | 'news' | 'documentary'
-  genreChannels: new Set(),
   genre: null,           // genre filter, or null for all
   query: '',             // search text, folded
 };
@@ -159,11 +158,11 @@ function classify(eg, esg) {
 
 let skyIds = null;
 let genreLoading = false;
+const genreDone = new Set(); // "channelId|yyyymmdd" days fetched
 async function loadGenres() {
   if (genreLoading) return;
-  const missing = state.lineup.filter((id) => !state.genreChannels.has(id));
-  if (!missing.length) return;
   genreLoading = true;
+  let failed = 0;
   try {
     if (!skyIds) {
       const json = await (await fetch(SKY_CHANNELS)).json();
@@ -175,31 +174,39 @@ async function loadGenres() {
       const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + i));
       dates.push(d.toISOString().slice(0, 10).replace(/-/g, ''));
     }
-    const jobs = missing.filter((id) => skyIds.has(id)).flatMap((id) => dates.map((date) => [id, date]));
-    let found = 0;
+    const jobs = state.lineup.filter((id) => skyIds.has(id))
+      .flatMap((id) => dates.map((date) => [id, date]))
+      .filter(([id, date]) => !genreDone.has(`${id}|${date}`));
+    const fetchDay = async (id, date) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await fetch(SKY_SCHEDULE(date, skyIds.get(id)));
+          if (res.ok) return await res.json();
+        } catch { /* try again */ }
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      }
+      return null;
+    };
     const worker = async () => {
       while (jobs.length) {
         const [id, date] = jobs.shift();
-        try {
-          const res = await fetch(SKY_SCHEDULE(date, skyIds.get(id)));
-          if (!res.ok) continue;
-          for (const e of (await res.json()).schedule?.[0]?.events ?? []) {
-            const g = classify(e.eg, e.esg);
-            if (g) { state.genres.set(`${id}@${e.st * 1000}`, g); found++; }
-          }
-        } catch { /* skip this day */ }
+        const json = await fetchDay(id, date);
+        if (!json) { failed++; continue; }
+        for (const e of json.schedule?.[0]?.events ?? []) {
+          const g = classify(e.eg, e.esg);
+          if (g) state.genres.set(`${id}@${e.st * 1000}`, g);
+        }
+        genreDone.add(`${id}|${date}`);
       }
     };
-    await Promise.all(Array.from({ length: 6 }, worker));
-    if (found) missing.forEach((id) => state.genreChannels.add(id));
-    else setTimeout(loadGenres, 2 * 60_000); // Sky didn't answer: try again later
+    await Promise.all(Array.from({ length: 4 }, worker));
   } catch {
-    setTimeout(loadGenres, 2 * 60_000);
+    failed++;
   } finally {
     genreLoading = false;
   }
+  if (failed) setTimeout(loadGenres, 60_000); // Sky didn't answer for some days: try those again later
   if (!document.querySelector('dialog[open]')) render();
-  if (state.lineup.some((id) => !state.genreChannels.has(id) && skyIds?.has(id))) loadGenres();
 }
 
 const genreOf = (p) => state.genres.get(`${p.channelId}@${p.start}`) ?? null;
@@ -225,6 +232,7 @@ function drawFilters() {
     b.onclick = () => {
       state.genre = value;
       panelOpen = filtering();
+      panelAll = Boolean(state.query);
       render();
     };
     chips.append(b);
@@ -249,6 +257,7 @@ function drawFilters() {
 
 // Side panel: every match from now on, grouped by day.
 let panelOpen = false;
+let panelAll = false; // the All tab: every match, not just one day
 let panelKey = '';
 
 function openPanel() { panelOpen = true; drawPanel(); }
@@ -274,7 +283,7 @@ function drawPanel() {
     if (!byDay.has(d)) byDay.set(d, []);
     byDay.get(d).push(r);
   }
-  const key = `${what}|${results.length}|${results[0]?.[1].start}|${state.saved.length}|${state.dayStart}`;
+  const key = `${what}|${results.length}|${results[0]?.[1].start}|${state.saved.length}|${panelAll ? 'all' : state.dayStart}`;
   if (key === panelKey) return;
   panelKey = key;
 
@@ -283,6 +292,13 @@ function drawPanel() {
   const today = dayStartOf(Date.now());
   let last = today;
   for (const list of state.programmes.values()) if (list.length) last = Math.max(last, dayStartOf(list[list.length - 1].start));
+  const allTab = document.createElement('button');
+  allTab.type = 'button';
+  allTab.innerHTML = `All<span class="n">${results.length}</span>`;
+  allTab.disabled = !results.length;
+  if (panelAll) allTab.setAttribute('aria-current', 'true');
+  allTab.onclick = () => { panelAll = true; drawPanel(); $('side-list').scrollTop = 0; };
+  tabs.append(allTab);
   for (let d = today; d <= last && d < addDays(today, 10); d = addDays(d, 1)) {
     const n = byDay.get(d)?.length ?? 0;
     const t = document.createElement('button');
@@ -291,8 +307,9 @@ function drawPanel() {
     t.innerHTML = `${label}<span class="n">${n}</span>`;
     t.title = `${dayLabel(d)}: ${n} on your channels`;
     t.disabled = !n;
-    if (d === state.dayStart) t.setAttribute('aria-current', 'true');
+    if (!panelAll && d === state.dayStart) t.setAttribute('aria-current', 'true');
     t.onclick = () => {
+      panelAll = false;
       state.dayStart = d;
       render();
       $('side-list').scrollTop = 0;
@@ -303,7 +320,7 @@ function drawPanel() {
 
   const list = $('side-list');
   list.innerHTML = '';
-  const dayResults = byDay.get(state.dayStart) ?? [];
+  const dayResults = panelAll ? results : byDay.get(state.dayStart) ?? [];
   if (!dayResults.length && results.length) {
     const p = document.createElement('p');
     p.className = 'hint';
@@ -319,6 +336,12 @@ function drawPanel() {
     const when = document.createElement('div');
     when.className = 'when';
     when.textContent = p.start <= Date.now() ? 'Now' : hhmm(p.start);
+    if (panelAll) {
+      const d = dayStartOf(p.start);
+      const day = document.createElement('small');
+      day.textContent = d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : fmtTab.format(d).replace(',', '');
+      when.prepend(day);
+    }
     const info = document.createElement('div');
     info.className = 'what';
     const title = document.createElement('b');
@@ -331,6 +354,7 @@ function drawPanel() {
     b.onclick = () => {
       list.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
       b.setAttribute('aria-current', 'true');
+      if (dayStartOf(p.start) !== state.dayStart) { state.dayStart = dayStartOf(p.start); render(); }
       scrollToTime(p.start);
       openProgramme(channel, p);
     };
@@ -345,6 +369,7 @@ $('search').addEventListener('input', () => {
   searchTimer = setTimeout(() => {
     state.query = fold($('search').value.trim());
     panelOpen = filtering();
+    panelAll = Boolean(state.query); // a search starts on All
     render();
   }, 250);
 });
