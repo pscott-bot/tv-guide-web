@@ -442,6 +442,11 @@ function renderDays() {
     b.onclick = () => { state.dayStart = d; render(); d === today ? scrollToNow(false) : scrollToHour(18); };
     nav.append(b);
   }
+  // On phones the days are one sliding row: keep the chosen day in view.
+  const current = nav.querySelector('[aria-current]');
+  if (current && nav.scrollWidth > nav.clientWidth) {
+    nav.scrollLeft = Math.max(0, current.offsetLeft - nav.offsetLeft - 40);
+  }
 }
 
 function render() {
@@ -450,6 +455,7 @@ function render() {
   const mins = Math.round((now - state.downloadedAt) / MINUTE);
   $('age').textContent = mins < 1 ? 'Listings updated just now' : `Listings updated ${mins} min ago`;
   $('saved-btn').textContent = state.saved.length ? `Watch later (${state.saved.length})` : 'Watch later';
+  $('menu-saved').textContent = $('saved-btn').textContent;
   renderDays();
   drawFilters();
   drawPanel();
@@ -545,7 +551,11 @@ function scrollToNow(smooth) {
   const today = dayStartOf(Date.now());
   if (state.dayStart !== today) { state.dayStart = today; render(); }
   const x = ((Date.now() - state.dayStart) / MINUTE) * PX_PER_MIN;
-  $('guide').scrollTo({ left: Math.max(0, x - 60 * PX_PER_MIN), behavior: smooth ? 'smooth' : 'auto' });
+  // Put "now" about a quarter of the way across the visible programmes (at most an hour in).
+  const guide = $('guide');
+  const visible = guide.clientWidth - (guide.querySelector('.channel')?.offsetWidth ?? 0);
+  const lead = Math.min(60 * PX_PER_MIN, Math.max(0, visible * 0.25));
+  guide.scrollTo({ left: Math.max(0, x - lead), behavior: smooth ? 'smooth' : 'auto' });
 }
 
 function scrollToHour(h) {
@@ -749,6 +759,18 @@ $('channels-btn').onclick = () => { drawChannelPicker(); $('channels-dialog').sh
 $('channels-dialog').addEventListener('close', () => { render(); loadGenres(); });
 $('reset-btn').onclick = () => { saveLineup(DEFAULT_LINEUP); drawChannelPicker(); };
 $('now-btn').onclick = () => scrollToNow(true);
+
+// Phone menu: each item presses the matching header button.
+function setMenu(open) {
+  $('menu').hidden = !open;
+  $('menu-btn').setAttribute('aria-expanded', String(open));
+}
+$('menu-btn').onclick = (e) => { e.stopPropagation(); setMenu($('menu').hidden); };
+for (const item of $('menu').querySelectorAll('button')) {
+  item.onclick = () => { setMenu(false); $(item.dataset.for).click(); };
+}
+document.addEventListener('click', (e) => { if (!$('menu').hidden && !e.target.closest('.menu-wrap')) setMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
 
 // ---------- Start ----------
 

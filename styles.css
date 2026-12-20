@@ -70,6 +70,43 @@ button { font: inherit; color: inherit; }
 .chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #07131c; font-weight: 600; }
 .filters .hint { margin: 0; }
 
+.time { display: flex; align-items: center; gap: 16px; }
+.menu-wrap { display: none; position: relative; }
+.menu-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #3a4658;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.menu-btn[aria-expanded="true"], .menu-btn:hover { border-color: var(--accent); color: var(--accent); }
+.menu {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  z-index: 30;
+  min-width: 170px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.menu button:hover { background: var(--cell-hover); }
+
 .clock { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .age { color: var(--muted); font-size: 13px; }
 
@@ -340,6 +377,42 @@ button { font: inherit; color: inherit; }
 }
 
 @media (max-width: 700px) {
+  /* Phone header: search and clock on top, then the menu and one sliding row of days, then genres. */
+  .masthead {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "search search time"
+      "menu days days"
+      "chips chips chips"
+      "more more more";
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .top, .filters { display: contents; }
+  .time { grid-area: time; flex-direction: column; align-items: flex-end; gap: 0; }
+  .clock { font-size: 22px; line-height: 1.1; }
+  .age { font-size: 10px; }
+  .filters input[type="search"] { grid-area: search; width: 100%; }
+  .menu-wrap { display: block; grid-area: menu; }
+  .actions { display: none; }
+  .days {
+    grid-area: days;
+    margin-left: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .days::-webkit-scrollbar { display: none; }
+  .days button { flex: none; white-space: nowrap; }
+  .chips { grid-area: chips; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chips button { flex: none; }
+  #results-btn, .filters .hint { grid-area: more; }
+  #results-btn { padding: 0; justify-self: start; }
+  .filters .hint:empty { display: none; }
+
   :root { --channel-col: 120px; }
   .channel .name { display: none; }
   .p-body { flex-direction: column-reverse; }

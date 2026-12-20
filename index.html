@@ -10,9 +10,23 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="masthead">
   <header class="top">
-    <div class="clock" id="clock">--:--</div>
-    <div class="age" id="age">Loading listings…</div>
+    <div class="time">
+      <div class="clock" id="clock">--:--</div>
+      <div class="age" id="age">Loading listings…</div>
+    </div>
+    <!-- On phones, Now / Watch later / Channels sit behind this button. -->
+    <div class="menu-wrap">
+      <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 5h18l-7 8.2V19l-4 2v-7.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="menu" id="menu" role="menu" hidden>
+        <button type="button" role="menuitem" data-for="now-btn">Now</button>
+        <button type="button" role="menuitem" data-for="saved-btn" id="menu-saved">Watch later</button>
+        <button type="button" role="menuitem" data-for="channels-btn">Channels</button>
+      </div>
+    </div>
     <nav class="days" id="days" aria-label="Day"></nav>
     <div class="actions">
       <button type="button" class="btn" id="now-btn">Now</button>
@@ -26,6 +40,7 @@
     <div class="chips" id="chips" role="group" aria-label="Genre"></div>
     <button type="button" class="link-btn" id="results-btn" hidden></button>
     <span class="hint" id="filter-hint"></span>
+  </div>
   </div>
 
   <div class="workspace">
