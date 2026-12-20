@@ -237,6 +237,27 @@ function drawFilters() {
     };
     chips.append(b);
   }
+  // The same choices in the phone menu, where the genre buttons live on small screens.
+  const menuGenres = $('menu-genres');
+  menuGenres.innerHTML = '';
+  for (const [value, label] of [[null, 'All'], ...GENRES]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', String(state.genre === value));
+    b.textContent = label;
+    b.onclick = () => {
+      setMenu(false);
+      state.genre = value;
+      panelOpen = filtering();
+      panelAll = Boolean(state.query);
+      render();
+    };
+    menuGenres.append(b);
+  }
+  $('menu-btn').classList.toggle('active', Boolean(state.genre));
+  $('menu-btn').setAttribute('aria-label', state.genre ? `Menu (showing ${GENRES.find(([g]) => g === state.genre)[1]})` : 'Menu');
+
   const hint = $('filter-hint');
   const btn = $('results-btn');
   if (!filtering()) {
@@ -766,7 +787,7 @@ function setMenu(open) {
   $('menu-btn').setAttribute('aria-expanded', String(open));
 }
 $('menu-btn').onclick = (e) => { e.stopPropagation(); setMenu($('menu').hidden); };
-for (const item of $('menu').querySelectorAll('button')) {
+for (const item of $('menu').querySelectorAll('button[data-for]')) {
   item.onclick = () => { setMenu(false); $(item.dataset.for).click(); };
 }
 document.addEventListener('click', (e) => { if (!$('menu').hidden && !e.target.closest('.menu-wrap')) setMenu(false); });

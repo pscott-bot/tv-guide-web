@@ -106,6 +106,11 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .menu button:hover { background: var(--cell-hover); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.menu-genres button { display: flex; justify-content: space-between; }
+.menu-genres button[aria-checked="true"] { color: var(--accent); font-weight: 600; }
+.menu-genres button[aria-checked="true"]::after { content: "✓"; }
+.menu-btn.active { background: var(--accent); border-color: var(--accent); color: #07131c; }
 
 .clock { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .age { color: var(--muted); font-size: 13px; }
@@ -384,7 +389,6 @@ button { font: inherit; color: inherit; }
     grid-template-areas:
       "search search time"
       "menu days days"
-      "chips chips chips"
       "more more more";
     align-items: center;
     gap: 8px 10px;
@@ -407,8 +411,7 @@ button { font: inherit; color: inherit; }
   }
   .days::-webkit-scrollbar { display: none; }
   .days button { flex: none; white-space: nowrap; }
-  .chips { grid-area: chips; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .chips button { flex: none; }
+  .chips, .foot { display: none; } /* genres live in the menu on phones */
   #results-btn, .filters .hint { grid-area: more; }
   #results-btn { padding: 0; justify-self: start; }
   .filters .hint:empty { display: none; }
